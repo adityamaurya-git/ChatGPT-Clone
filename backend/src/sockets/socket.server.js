@@ -7,11 +7,11 @@ const messageModel = require('../models/message.model');
 const { createMemory, queryMemory } = require('../services/vector.service');
 const { default: mongoose } = require("mongoose");
 
-const initSocketServer = (httpServer) => {
+const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]) => {
 
     const io = new Server(httpServer, {
         cors:{
-            origin:"http://localhost:5173",
+            origin: allowedOrigins,
             allowedHeaders:['Authorization','Content-Type'],
             credentials:true
         }
@@ -21,12 +21,13 @@ const initSocketServer = (httpServer) => {
         const cookies = cookie.parse(socket.handshake.headers?.cookie || '');
 
         if (!cookies.token) {
-            next(new Error("Authentication error: No Token Provided"));
+            return next(new Error("Authentication error: No Token Provided"));
         }
 
         try {
             const decoded = jwt.verify(cookies.token, process.env.JWT_SECRET_KEY);
             const user = await userModel.findById(decoded.id);
+            if (!user) return next(new Error("Authentication Error: User not found"));
             socket.user = user;
             next();
         } catch (err) {

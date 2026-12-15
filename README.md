@@ -97,3 +97,15 @@ If you like this project, please give it a star!
 ```
 ⭐️ Star this repo → It helps!
 ```
+
+## ☁️ Deployment
+
+The app is split in two because the backend uses Socket.IO (long-lived WebSocket connections), which Vercel's serverless functions do not support.
+
+**Frontend → Vercel**
+1. Import the repo in Vercel and set **Root Directory** to `frontend` (framework: Vite; `frontend/vercel.json` handles SPA routing).
+2. Add env var `VITE_API_URL` = your backend URL (e.g. `https://chatgpt-clone-ped1.onrender.com`).
+
+**Backend → Render (or Railway / Fly.io)**
+1. Root directory `backend`, build `npm install`, start `node server.js`.
+2. Set env vars from `backend/.env.example`, including `NODE_ENV=production` and `FRONTEND_URL` = your Vercel URL.
