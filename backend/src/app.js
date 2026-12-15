@@ -20,8 +20,13 @@ app.use(cookieParser());
 app.use(express.static(path.join(__dirname, '../public')));
 
 
+// Comma-separated list of allowed frontend origins, e.g.
+// FRONTEND_URL=https://your-app.vercel.app,http://localhost:5173
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+    .split(',').map((o) => o.trim()).filter(Boolean);
+
 const corsOptions = {
-    origin: 'http://localhost:5173', // IMPORTANT: Use your frontend's actual URL
+    origin: allowedOrigins,
     credentials: true, // This is the crucial line that allows cookies
 };
 
@@ -36,4 +41,5 @@ app.use('/api/messages' , messageRoutes);
 app.get('*name' , (req ,res)=>{
     res.sendFile(path.join(__dirname,  '../public/index.html'));
 })
+app.allowedOrigins = allowedOrigins;
 module.exports = app;
