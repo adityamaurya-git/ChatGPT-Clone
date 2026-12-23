@@ -70,8 +70,8 @@ const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]
                     vectors,
                     messageId:message._id,
                     metadata:{
-                        chat: data.chat,
-                        user: socket.user._id,
+                        chat: String(data.chat),
+                        user: String(socket.user._id),
                         role:"user",
                         content:data.content
                     }
@@ -87,7 +87,7 @@ const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]
                         queryVector: vectors,
                         limit:3,
                         metadata:{
-                            user: socket.user._id
+                            user: String(socket.user._id)
                         }
                     }),
 
@@ -104,7 +104,8 @@ const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]
                     }
                 })
 
-                const ltm = [
+                // No memories (or Pinecone unavailable): answer from the chat history alone.
+                const ltm = memory.length === 0 ? [] : [
                     {
                         role:"user",
                         parts:[{
@@ -145,8 +146,8 @@ const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]
                     vectors:responseVectors,
                     messageId:responseMessage._id,
                     metadata:{
-                        chat: data.chat,
-                        user: socket.user._id,
+                        chat: String(data.chat),
+                        user: String(socket.user._id),
                         role:"model",
                         content:response
                     }
