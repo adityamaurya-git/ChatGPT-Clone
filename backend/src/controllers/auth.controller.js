@@ -2,13 +2,13 @@ const userModel = require('../models/user.model');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
-// Frontend (Vercel) and backend (Render) live on different sites, so the auth
-// cookie must be SameSite=None; Secure to be sent on cross-site requests.
+// Frontend and API share one domain. SameSite=Lax also stops other sites from
+// opening an authenticated WebSocket on the user's behalf.
 const isProd = process.env.NODE_ENV === 'production';
 const cookieOptions = {
     httpOnly: true,
     secure: isProd,
-    sameSite: isProd ? 'none' : 'lax',
+    sameSite: 'lax',
     path: '/',
 };
 

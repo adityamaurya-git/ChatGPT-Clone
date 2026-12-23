@@ -8,6 +8,8 @@ const path = require('path');
 const authRoutes = require('./routes/auth.routes')
 const chatRoutes = require("./routes/chat.routes")
 const messageRoutes = require("./routes/message.routes")
+const keepAliveRoutes = require("./routes/keepAlive.routes")
+const connectDB = require("./db/db")
 
 
 
@@ -32,10 +34,23 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
+// Make sure MongoDB is connected before any API route runs.
+app.use('/api', async (req, res, next) => {
+    try{
+        await connectDB();
+        next();
+    }catch(err){
+        console.error('MongoDB connection failed:', err.message);
+        res.status(503).json({ message:"Database unavailable." });
+    }
+});
+
 // ROUTES SETUP:-
 app.use('/api/auth' , authRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/messages' , messageRoutes);
+app.use('/api/keep-alive' , keepAliveRoutes);
+app.use('/api' , (req, res) => res.status(404).json({ message:"Not Found" }));
 
 
 app.get('*name' , (req ,res)=>{

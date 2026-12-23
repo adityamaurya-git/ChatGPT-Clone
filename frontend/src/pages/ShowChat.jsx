@@ -27,6 +27,8 @@ export const ShowChat = () => {
     const params = useParams();
     const messagesEndRef = useRef(null);
     const [isTyping, setIsTyping] = useState(false);
+    const [chatError, setChatError] = useState("");
+    const waitingForReply = useRef(false);
 
 
     const [isNewChatOpen, setIsNewChatOpen] = useState(false);
@@ -45,6 +47,8 @@ export const ShowChat = () => {
         setMessage((prevMessage) => [...prevMessage, userMessage]);
         // indicate AI is typing after user sends a message
         setIsTyping(true);
+        setChatError("");
+        waitingForReply.current = true;
         if (socket) {
             socket.emit("ai-message", {
                 chat: params.chatId,
@@ -104,9 +108,42 @@ export const ShowChat = () => {
 
     useEffect(() => {
         getAllChats();
-        const tempSocket = io(API_URL, {
+        const tempSocket = io(API_URL || window.location.origin, {
+            path: "/api/socket.io",
+            transports: ["websocket"], // long-polling does not work on Vercel
             withCredentials: true,
         });
+
+        const stopWaiting = (error = "") => {
+            waitingForReply.current = false;
+            setIsTyping(false);
+            setChatError(error);
+        };
+
+        // Vercel closes a connection after 300s. Renew it earlier, while no reply
+        // is pending; messages sent during the switch are buffered by Socket.IO.
+        let renewTimer;
+        const renew = () => {
+            if (waitingForReply.current) {
+                renewTimer = setTimeout(renew, 1000);
+            } else {
+                tempSocket.disconnect().connect();
+            }
+        };
+        tempSocket.on("connect", () => {
+            clearTimeout(renewTimer);
+            renewTimer = setTimeout(renew, 230 * 1000);
+        });
+        tempSocket.on("disconnect", () => {
+            clearTimeout(renewTimer);
+            if (waitingForReply.current) {
+                stopWaiting("Connection lost before the reply arrived. Please send your message again.");
+            }
+        });
+        tempSocket.on("connect_error", () => {
+            if (waitingForReply.current) stopWaiting("Could not reach the server. Please try again.");
+        });
+        tempSocket.on("ai-error", () => stopWaiting("Something went wrong. Please try again."));
 
         tempSocket.on("ai-response", (response) => {
             // Received AI response: append message and stop typing indicator
@@ -116,10 +153,16 @@ export const ShowChat = () => {
                 content: response.content,
                 role: "model"
             }]);
-            setIsTyping(false);
+            stopWaiting();
         })
 
-    setSocket(tempSocket);
+        setSocket(tempSocket);
+
+        return () => {
+            clearTimeout(renewTimer);
+            waitingForReply.current = false;
+            tempSocket.disconnect();
+        };
     }, [])
 
     useEffect(() => {
@@ -222,6 +265,7 @@ export const ShowChat = () => {
                         }) : "Open a chat to start messaging"
                     }
                     {isTyping && <TypingIndicator />}
+                    {chatError && <p className="mt-2 text-sm text-red-400">{chatError}</p>}
                     <div ref={messagesEndRef} />
                 </div>
                 

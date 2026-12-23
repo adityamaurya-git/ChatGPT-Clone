@@ -98,14 +98,15 @@ If you like this project, please give it a star!
 ⭐️ Star this repo → It helps!
 ```
 
-## ☁️ Deployment
+## ☁️ Deployment (Vercel)
 
-The app is split in two because the backend uses Socket.IO (long-lived WebSocket connections), which Vercel's serverless functions do not support.
+The React app and the Express + Socket.IO backend deploy as **one Vercel project** (see `vercel.json`).
 
-**Frontend → Vercel**
-1. Import the repo in Vercel and set **Root Directory** to `frontend` (framework: Vite; `frontend/vercel.json` handles SPA routing).
-2. Add env var `VITE_API_URL` = your backend URL (e.g. `https://chatgpt-clone-ped1.onrender.com`).
+1. Import the repo in Vercel and keep **Root Directory** at the repository root (not `frontend`).
+2. Make sure **Fluid Compute** is enabled; WebSockets need it (default for new projects).
+3. Add the variables from `backend/.env.example` under **Environment Variables**.
+4. In MongoDB Atlas → **Network Access**, allow `0.0.0.0/0`, because Vercel functions have no fixed IP.
 
-**Backend → Render (or Railway / Fly.io)**
-1. Root directory `backend`, build `npm install`, start `node server.js`.
-2. Set env vars from `backend/.env.example`, including `NODE_ENV=production` and `FRONTEND_URL` = your Vercel URL.
+The Pinecone index must be named `chat-gpt` with dimension 768. A daily cron job calls `/api/keep-alive` so the free databases are not idle.
+
+For local development, run `npm run dev` in both `backend` and `frontend`; Vite proxies `/api` to port 3000.

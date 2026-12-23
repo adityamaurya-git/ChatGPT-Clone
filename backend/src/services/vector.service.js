@@ -27,7 +27,10 @@ const queryMemory = async ({queryVector, limit = 5, metadata}) => {
 }
 
 
+const pingMemory = () => chatGptIndex.describeIndexStats();
+
 module.exports = {
+    pingMemory,
     createMemory,
     queryMemory
 }

@@ -4,12 +4,15 @@ const jwt = require('jsonwebtoken');
 const userModel = require("../models/user.model");
 const aiService = require('../services/ai.service')
 const messageModel = require('../models/message.model');
+const chatModel = require('../models/chat.model');
+const connectDB = require('../db/db');
 const { createMemory, queryMemory } = require('../services/vector.service');
-const { default: mongoose } = require("mongoose");
 
 const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]) => {
 
     const io = new Server(httpServer, {
+        path: '/api/socket.io', // under /api so Vercel routes it to the function
+        transports: ['websocket'], // long-polling can hit different instances on Vercel
         cors:{
             origin: allowedOrigins,
             allowedHeaders:['Authorization','Content-Type'],
@@ -26,6 +29,7 @@ const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]
 
         try {
             const decoded = jwt.verify(cookies.token, process.env.JWT_SECRET_KEY);
+            await connectDB();
             const user = await userModel.findById(decoded.id);
             if (!user) return next(new Error("Authentication Error: User not found"));
             socket.user = user;
@@ -39,6 +43,11 @@ const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]
 
         socket.on("ai-message", async (data) => {
             try {
+                if (!data?.content?.trim()) throw new Error("Message is empty");
+
+                // The chat must belong to this user: its history is sent to the AI.
+                const chat = await chatModel.exists({ _id: data.chat, user: socket.user._id });
+                if (!chat) throw new Error("Chat not found");
 
                 // OPTIMIZED CODE FOR PROCESS 1 & 2.
                 const [message , vectors] = await Promise.all([
@@ -112,6 +121,15 @@ const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]
                 const response = await aiService.generateResponse([...ltm , ...stm]); 
 
 
+                // 8) STORING THE RESPONSE OF AI IN DB.
+                // Saved before sending, so a reply the user has seen is never lost.
+                const responseMessage = await messageModel.create({
+                    user: socket.user._id,
+                    chat: data.chat,
+                    content: response,
+                    role: "model"
+                });
+
                 // PROCESS 7
                 // SENDING THE RESPONSE TO THE USER FROM AI.
                 socket.emit("ai-response", {
@@ -119,20 +137,8 @@ const initSocketServer = (httpServer, allowedOrigins = ["http://localhost:5173"]
                     chat: data.chat,
                 })
 
-                // OPTIMIZED CODE FOR PROCESS 8 & 9
-                const [responseMessage , responseVectors] = await Promise.all([
-
-                    // 8) STORING THE RESPONSE OF AI IN DB.
-                    messageModel.create({
-                        user: socket.user._id,
-                        chat: data.chat,
-                        content: response,
-                        role: "model"
-                    }),
-
-                    // 9) CONVERTING THE RESPONSE OF AI INTO VECTOR.
-                    aiService.generateVector(response)
-                ])
+                // 9) CONVERTING THE RESPONSE OF AI INTO VECTOR.
+                const responseVectors = await aiService.generateVector(response);
 
                 // 10) STORING THE CONVERTED VECTOR IN PINECONE DB.
                 await createMemory({
