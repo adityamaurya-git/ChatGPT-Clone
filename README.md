@@ -107,6 +107,6 @@ The React app and the Express + Socket.IO backend deploy as **one Vercel project
 3. Add the variables from `backend/.env.example` under **Environment Variables**.
 4. In MongoDB Atlas → **Network Access**, allow `0.0.0.0/0`, because Vercel functions have no fixed IP.
 
-The Pinecone index must be named `chat-gpt` with dimension 768. A daily cron job calls `/api/keep-alive` so the free databases are not idle.
+The Pinecone index `chat-gpt` is created automatically if it is missing. Do not create it in the Pinecone console, which makes an incompatible "document" index. If Pinecone is unavailable, chat still works without long-term memory. A daily cron job calls `/api/keep-alive` so the free databases are not idle.
 
 For local development, run `npm run dev` in both `backend` and `frontend`; Vite proxies `/api` to port 3000.
