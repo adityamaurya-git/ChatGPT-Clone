@@ -2,6 +2,16 @@ const userModel = require('../models/user.model');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
+// Frontend and API share one domain. SameSite=Lax also stops other sites from
+// opening an authenticated WebSocket on the user's behalf.
+const isProd = process.env.NODE_ENV === 'production';
+const cookieOptions = {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'lax',
+    path: '/',
+};
+
 
 // POST : REGISTER:-
 
@@ -30,10 +40,7 @@ const registerUser = async (req , res) =>{
     },process.env.JWT_SECRET_KEY)
 
     res.cookie("token" , token,{
-       httpOnly:true,
-        secure:true,
-        sameSite:'lax',
-        path:'/',
+        ...cookieOptions,
         expires: new Date(Date.now() + 24 * 60 * 60 * 1000),  // 1 days
     });
 
@@ -73,10 +80,7 @@ const loginUser = async (req , res) =>{
     },process.env.JWT_SECRET_KEY);
 
     res.cookie("token" , token,{
-        httpOnly:true,
-        secure:true,
-        sameSite:'lax',
-        path:'/',
+        ...cookieOptions,
         expires: new Date(Date.now() + 24 * 60 * 60 * 1000),  // 1 days
     });
 
@@ -92,7 +96,7 @@ const loginUser = async (req , res) =>{
 // GET : LOGOUT:-
 
 const logoutUser = async (req , res) =>{
-    res.clearCookie("token");
+    res.clearCookie("token", cookieOptions);
     res.status(200).json({
         message:"User Logged Out Successfully."
     })
@@ -106,7 +110,12 @@ const currentUser = async (req, res) =>{
         })
     }
 
-    const decoded = jwt.verify(token , process.env.JWT_SECRET_KEY);
+    let decoded;
+    try {
+        decoded = jwt.verify(token , process.env.JWT_SECRET_KEY);
+    } catch (err) {
+        return res.status(401).json({ message:"Unauthorized" });
+    }
 
     const user = await userModel.findById(decoded.id).select('-password -__v');
 

@@ -19,6 +19,9 @@ const authUser = async (req, res, next) =>{
             decoded.id
         )
 
+        if(!user){
+            return res.status(401).json({ message:"Unauthorized Access." })
+        }
         req.user = user;
         next();
     }

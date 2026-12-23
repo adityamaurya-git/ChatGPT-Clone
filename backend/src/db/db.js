@@ -1,15 +1,18 @@
 const mongoose = require('mongoose');
 
-async function connectDB(){
+let connecting = null;
 
-    try{
-        await mongoose.connect(process.env.MONGODB_URL)
-        console.log("Connect to DB");
-    }
-    catch(err){
-        console.log(err);
-    }
+// Reuses one connection per process and retries after a failed attempt.
+function connectDB(){
+    if(mongoose.connection.readyState === 1) return Promise.resolve();
 
+    if(!connecting){
+        connecting = mongoose
+            .connect(process.env.MONGODB_URL, { serverSelectionTimeoutMS: 10000 })
+            .then(() => { console.log("Connect to DB"); })
+            .finally(() => { connecting = null; });
+    }
+    return connecting;
 }
 
 module.exports = connectDB;

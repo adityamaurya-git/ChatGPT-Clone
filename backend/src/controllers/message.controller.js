@@ -4,7 +4,7 @@ const getMessages = async (req , res) =>{
 
     const chatId = req.params.chatId;
 
-    const messages = await messageModel.find({chat : chatId})
+    const messages = await messageModel.find({chat : chatId, user: req.user._id})
 
     if(!messages){
         return res.status(401).json({

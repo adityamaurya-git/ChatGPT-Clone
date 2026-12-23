@@ -97,3 +97,16 @@ If you like this project, please give it a star!
 ```
 ⭐️ Star this repo → It helps!
 ```
+
+## ☁️ Deployment (Vercel)
+
+The React app and the Express + Socket.IO backend deploy as **one Vercel project** (see `vercel.json`).
+
+1. Import the repo in Vercel and keep **Root Directory** at the repository root (not `frontend`).
+2. Make sure **Fluid Compute** is enabled; WebSockets need it (default for new projects).
+3. Add the variables from `backend/.env.example` under **Environment Variables**.
+4. In MongoDB Atlas → **Network Access**, allow `0.0.0.0/0`, because Vercel functions have no fixed IP.
+
+The Pinecone index must be named `chat-gpt` with dimension 768. A daily cron job calls `/api/keep-alive` so the free databases are not idle.
+
+For local development, run `npm run dev` in both `backend` and `frontend`; Vite proxies `/api` to port 3000.
